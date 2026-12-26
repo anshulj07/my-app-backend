@@ -93,7 +93,7 @@ export async function GET(req: Request) {
         thisMonthEarning: stats?.thisMonthEarning ?? 0,
         overallEarning: stats?.overallEarning ?? 0,
         // ✅ Services removed
-        isVerified: !!safeDoc.verification?.idVerified,
+        isVerified: p.verificationStatus === "verified" || !!safeDoc.verification?.idVerified,
         verificationStatus: p.verificationStatus || "unverified",
         onboarding: safeDoc.onboarding ?? null,
       },

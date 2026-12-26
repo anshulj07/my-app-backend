@@ -626,6 +626,12 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Event not found or you are not the creator" }, { status: 404 });
     }
 
+    // an event cannot be moved to another country by editing it
+    const oldCountry = String((target as any)?.location?.countryCode || "").toUpperCase();
+    if ($set.location && oldCountry && $set.location.countryCode !== oldCountry) {
+      return NextResponse.json({ error: "The event must stay in the same country." }, { status: 403 });
+    }
+
     const upd = await col.updateOne(findQuery, { $set });
 
     const updated = await col.findOne(findQuery);

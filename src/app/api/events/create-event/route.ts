@@ -332,7 +332,8 @@ export async function POST(req: Request) {
 
     // ✅ Check verification and travel practicality
     const userDoc = await db.collection("users").findOne({ clerkUserId: creatorClerkId });
-    const isVerified = !!userDoc?.verification?.idVerified;
+    // admin approval writes profile.verificationStatus
+    const isVerified = userDoc?.profile?.verificationStatus === "verified" || !!userDoc?.verification?.idVerified;
 
     const userCurrentLocation = body.userCurrentLocation;
     if (!userCurrentLocation || !Number.isFinite(userCurrentLocation.lat)) {
@@ -355,6 +356,17 @@ export async function POST(req: Request) {
       );
     }
 
+
+    // Rule 2: verified users can host anywhere inside the country they are in, not outside it
+    if (isVerified) {
+      const here = String(userCurrentLocation.countryCode || "").toUpperCase();
+      if (!here) {
+        return NextResponse.json({ error: "Couldn't detect your country. Check GPS and internet, then try again." }, { status: 400 });
+      }
+      if (here !== data.location.countryCode.toUpperCase()) {
+        return NextResponse.json({ error: "You can only create events inside your own country." }, { status: 403 });
+      }
+    }
 
     const result = await db.collection("events").insertOne(doc);
     const eventId = result.insertedId.toString();

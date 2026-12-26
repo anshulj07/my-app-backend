@@ -1,4 +1,5 @@
 // src/app/api/reviews/route.ts
+import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../lib/mongodb";
 
@@ -62,6 +63,14 @@ export async function GET(req: Request) {
       });
     }
 
+    // Host's overall rating across all their events
+    if (!reviewerId && hostId) {
+      const [sum] = await db.collection("reviews")
+        .aggregate([{ $match: { hostId } }, { $group: { _id: null, avg: { $avg: "$rating" }, count: { $sum: 1 } } }])
+        .toArray();
+      return NextResponse.json({ ok: true, avg: sum?.avg ?? 0, count: sum?.count ?? 0 });
+    }
+
     if (!reviewerId) {
       return NextResponse.json({ error: "reviewerId required" }, { status: 400 });
     }
@@ -108,6 +117,14 @@ export async function POST(req: Request) {
 
     const client = await clientPromise;
     const db = client.db("assis_auth");
+
+    // hosts cannot rate themselves or their own events
+    const reviewed = /^[a-f0-9]{24}$/i.test(eventId)
+      ? await db.collection("events").findOne({ _id: new ObjectId(eventId) }, { projection: { creatorClerkId: 1 } })
+      : null;
+    if (hostId === reviewerId || reviewed?.creatorClerkId === reviewerId) {
+      return NextResponse.json({ error: "You can't review your own event." }, { status: 403 });
+    }
 
     // ── Duplicate check ─────────────────────────────────────────────────
     const dupQuery: any = { hostId, reviewerId };
