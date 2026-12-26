@@ -145,9 +145,19 @@ export async function GET(req: NextRequest) {
 
     const chatStatus = await getChatStatus(from, to);
 
-    return NextResponse.json({ 
+    // The event that connects these two people, shown at the top of the chat.
+    const shared = await db.collection("events").findOne(
+      { $or: [
+        { creatorClerkId: from, "attendees.clerkId": to },
+        { creatorClerkId: to, "attendees.clerkId": from },
+      ] },
+      { sort: { createdAt: -1 }, projection: { title: 1, emoji: 1, date: 1, time: 1 } }
+    );
+
+    return NextResponse.json({
       messages: formatted,
-      chatStatus 
+      chatStatus,
+      event: shared ? { id: shared._id.toString(), title: shared.title, emoji: shared.emoji, date: shared.date, time: shared.time } : null,
     });
   } catch (e: any) {
     console.error("[GET /api/messages]", e);

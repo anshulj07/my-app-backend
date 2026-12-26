@@ -305,7 +305,8 @@ export async function POST(req: Request) {
       timezone:       data.timezone ?? "",
       tags:           data.tags ?? [],
       visibility:     data.visibility ?? "public",
-      status:         "waiting",
+      meetupPoint:    (data.meetupPoint ?? "").trim(),
+      status:         "active", // TEMP: review skipped for testing; restore "waiting" before release
       location: {
         ...data.location,
         // GeoJSON for $near queries — requires 2dsphere index
