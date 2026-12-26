@@ -57,6 +57,8 @@ export async function GET(req: NextRequest) {
           otherId,
           lastMessage:   msg.text,
           lastMessageAt: msg.createdAt,
+          lastFromMe:    msg.fromClerkUserId === clerkUserId,
+          lastStatus:    msg.status || "sent",
           unreadCount:   0,
         });
       }
@@ -104,6 +106,8 @@ export async function GET(req: NextRequest) {
           lastMessage:   conv.lastMessage,
           lastMessageAt: conv.lastMessageAt,
           unreadCount:   conv.unreadCount,
+          lastFromMe:    conv.lastFromMe,
+          lastStatus:    conv.lastStatus,
         };
       })
       .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());

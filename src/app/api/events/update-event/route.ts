@@ -378,6 +378,7 @@ const PatchFieldsSchema = z
     }).optional(),
     // ✅ Banner / cover photo URL (allow empty string or full URL)
     bannerUri: z.union([z.string().url(), z.literal("")]).optional(),
+    meetupPoint: z.string().max(200).optional(),
     capacity: z.number().int().min(0).nullable().optional(),
     attendance: z.number().int().min(0).nullable().optional(),
     recurringSchedule: z.array(z.object({
@@ -417,7 +418,7 @@ function buildStartsAtFromDateTime(date?: string, time?: string) {
 function normalizeKind(kind?: string) {
   if (!kind) return undefined;
   if (kind === "event_free") return "free";
-  if (kind === "event_paid") return "event_paid";
+  if (kind === "event_paid") return "paid";
   if (kind === "free") return "free";
   if (kind === "recurring") return "recurring";
   return undefined;
@@ -478,7 +479,7 @@ export async function PATCH(req: Request) {
 
     // ✅ kind/price rules
     // Paid kinds require valid price
-    if (kind === "event_paid") {
+    if (kind === "paid") {
       if (priceCents == null || typeof priceCents !== "number" || priceCents <= 0) {
         return NextResponse.json({ error: "priceCents must be > 0 when kind=event_paid" }, { status: 400 });
       }
@@ -581,6 +582,8 @@ export async function PATCH(req: Request) {
     if (typeof serviceMetadata !== "undefined") $set.serviceMetadata = serviceMetadata;
     // ✅ Save banner/cover photo URL
     if (typeof bannerUri !== "undefined") $set.bannerUri = bannerUri ?? "";
+    const meetupPoint = u.meetupPoint ?? (payload as any).meetupPoint;
+    if (typeof meetupPoint === "string") $set.meetupPoint = meetupPoint.trim();
     const capacity = u.capacity ?? payload.capacity;
     const attendance = u.attendance ?? payload.attendance;
     if (typeof capacity !== "undefined") $set.capacity = capacity;

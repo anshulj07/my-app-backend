@@ -86,6 +86,7 @@ export const EventCreateSchema = z
 
     timezone: z.string().max(60).optional().default(""),
     location: LocationSchema,
+    meetupPoint: z.string().max(200).optional().default(""),
 
     tags: z.array(z.string().max(40)).optional().default([]),
     visibility: z.enum(["public", "private"]).optional().default("public"),
