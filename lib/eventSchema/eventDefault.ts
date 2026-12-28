@@ -133,6 +133,15 @@ export const EventCreateSchema = z
 
 export type EventCreateInput = z.infer<typeof EventCreateSchema>;
 
+export const MAX_DAYS_AHEAD = 60;
+export const TOO_FAR = `Events can be scheduled at most ${MAX_DAYS_AHEAD} days ahead.`;
+
+/** True when any given date is beyond the limit (one extra day covers time zones). */
+export function tooFarAhead(...dates: (string | undefined)[]) {
+  const limit = Date.now() + (MAX_DAYS_AHEAD + 1) * 864e5;
+  return dates.some((d) => !!d && new Date(d).getTime() > limit);
+}
+
 export function buildStartsAt(payload: EventCreateInput) {
   if (payload.startsAt) return new Date(payload.startsAt);
 

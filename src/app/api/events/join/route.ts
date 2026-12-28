@@ -4,6 +4,7 @@
 // Body: { eventId, clerkUserId, name, email?, phone?, message?, imageUrl?, razorpayPaymentId?, razorpayOrderId? }
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
 
 function requireApiKey(req: Request) {
@@ -45,6 +46,7 @@ export async function POST(req: Request) {
     const ev = await db.collection("events").findOne({ _id: new ObjectId(eventId) });
 
     if (!ev) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    if (notApproved(ev)) return NextResponse.json({ error: "This event is not approved yet." }, { status: 403 });
 
     // For paid events, razorpayPaymentId is required
     const isPaid = (ev as any).kind === "paid" || (ev as any).kind === "event_paid";

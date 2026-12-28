@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
 import { ObjectId } from "mongodb";
+import { sendPushNotification } from "../../../../lib/push";
 import Razorpay from "razorpay"; // ✅ Required for refund processing
 
 /**
@@ -104,6 +105,13 @@ export async function POST(req: Request) {
         );
       }
 
+      await sendPushNotification(
+        requestClerkUserId,
+        "You're in!",
+        `Your request to join ${(ev as any).title || "the event"} was approved.`,
+        { type: "join_approved", eventId },
+      );
+
       return NextResponse.json({ ok: true, action: "admitted" });
     }
 
@@ -164,6 +172,13 @@ export async function POST(req: Request) {
           );
         }
       }
+
+      await sendPushNotification(
+        requestClerkUserId,
+        "Join request declined",
+        `Your request to join ${(ev as any).title || "the event"} was declined.`,
+        { type: "join_declined", eventId },
+      );
 
       return NextResponse.json({ ok: true, action: "rejected" });
     }

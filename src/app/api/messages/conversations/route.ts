@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { groupName, hostIdOf, userNames } from "../../../../../lib/eventGroup";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest) {
           { fromClerkUserId: clerkUserId },
           { toClerkUserId:   clerkUserId },
         ],
-        deletedFor: { $ne: clerkUserId }
+        deletedFor: { $ne: clerkUserId },
+        groupId: { $exists: false },
       })
       .sort({ createdAt: -1 })
       .toArray();
@@ -110,9 +112,51 @@ export async function GET(req: NextRequest) {
           lastStatus:    conv.lastStatus,
         };
       })
+
+
+    // Event groups this user hosts or has joined, once they have a message.
+    const events = await db.collection("events")
+      .find({ $or: [
+        { creatorClerkId: clerkUserId },
+        { clerkUserId },
+        { "attendees.clerkId": clerkUserId },
+        { "attendees.clerkUserId": clerkUserId },
+        { "attendees.userId": clerkUserId },
+      ] })
+      .project({ title: 1, date: 1, startsAt: 1, creatorName: 1, creatorClerkId: 1, clerkUserId: 1 })
+      .toArray();
+
+    const groupMsgs = events.length > 0
+      ? await db.collection(COLL)
+          .find({ groupId: { $in: events.map(e => e._id.toString()) }, deletedFor: { $ne: clerkUserId } })
+          .sort({ createdAt: -1 })
+          .toArray()
+      : [];
+
+    const hostNames = await userNames(db, Array.from(new Set(events.map(hostIdOf))));
+
+    const groups = events.flatMap(ev => {
+      const id = ev._id.toString();
+      const msgs = groupMsgs.filter(m => m.groupId === id);
+      if (msgs.length === 0) return [];
+      return [{
+        otherUserId:   id,
+        isGroup:       true,
+        otherName:     groupName(ev, hostNames.get(hostIdOf(ev))),
+        otherAvatar:   "",
+        isVerified:    false,
+        lastMessage:   msgs[0].text,
+        lastMessageAt: msgs[0].createdAt,
+        unreadCount:   msgs.filter(m => m.fromClerkUserId !== clerkUserId && !m.readBy?.includes(clerkUserId)).length,
+        lastFromMe:    msgs[0].fromClerkUserId === clerkUserId,
+        lastStatus:    "sent",
+      }];
+    });
+
+    const all = [...conversations, ...groups]
       .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 
-    return NextResponse.json({ conversations });
+    return NextResponse.json({ conversations: all });
   } catch (e: any) {
     console.error("[GET /api/messages/conversations]", e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

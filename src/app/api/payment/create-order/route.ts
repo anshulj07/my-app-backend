@@ -4,6 +4,9 @@
 
 import { NextResponse } from "next/server";
 import Razorpay from "razorpay";
+import { ObjectId } from "mongodb";
+import clientPromise from "../../../../../lib/mongodb";
+import { notApproved } from "../../../../../lib/eventReview";
 
 function requireApiKey(req: Request) {
   const expected = process.env.EVENT_API_KEY;
@@ -32,6 +35,13 @@ export async function POST(req: Request) {
     }
     if (!eventId || !clerkUserId) {
       return NextResponse.json({ error: "eventId and clerkUserId are required" }, { status: 400 });
+    }
+
+    // never take money for an event that is not approved
+    if (ObjectId.isValid(eventId)) {
+      const db = (await clientPromise).db("assis_auth");
+      const ev = await db.collection("events").findOne({ _id: new ObjectId(String(eventId)) }, { projection: { status: 1 } });
+      if (notApproved(ev)) return NextResponse.json({ error: "This event is not approved yet." }, { status: 403 });
     }
 
     const KEY_ID     = process.env.RAZORPAY_KEY_ID;

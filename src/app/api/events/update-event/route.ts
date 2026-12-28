@@ -290,6 +290,8 @@
 // app/api/events/update-event/route.ts
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { tooFarAhead, TOO_FAR } from "../../../../../lib/eventSchema/eventDefault";
+import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 
@@ -466,6 +468,10 @@ export async function PATCH(req: Request) {
     const bannerUri = u.bannerUri ?? (payload as any).bannerUri;
     const recurringSchedule = u.recurringSchedule ?? (payload as any).recurringSchedule;
 
+    if (tooFarAhead(date, endDate, startsAtStr, (payload as any).endsAt)) {
+      return NextResponse.json({ error: TOO_FAR }, { status: 400 });
+    }
+
     const creator = (payload.creatorClerkId || payload.clerkUserId || "").trim();
     if (!creator) {
       return NextResponse.json({ error: "creatorClerkId is required" }, { status: 400 });
@@ -632,7 +638,16 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "The event must stay in the same country." }, { status: 403 });
     }
 
-    const upd = await col.updateOne(findQuery, { $set });
+    // a host cannot approve their own event by changing its status
+    if (notApproved(target)) delete $set.status;
+
+    // changed wording goes back for approval, so an approved event cannot be swapped
+    const reworded = ["title", "description", "meetupPoint"].some(
+      (k) => k in $set && String($set[k] ?? "").trim() !== String((target as any)[k] ?? "").trim()
+    );
+    if (reworded) Object.assign($set, { status: "waiting", reviewReason: "" });
+
+    await col.updateOne(findQuery, { $set });
 
     const updated = await col.findOne(findQuery);
 

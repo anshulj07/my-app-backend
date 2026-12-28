@@ -39,6 +39,8 @@ const isPublicRoute = createRouteMatcher([
   "/api/bookings/(.*)", // ✅ NEW - expose bookings routes
   "/e/(.*)",            // public page for shared event links
   "/api/ping",          // ✅ Keep-alive endpoint (no auth needed)
+  "/api/support(.*)",   // the route verifies the token / admin key itself
+  "/admin/support",
 ]);
 
 const clerkHandler = clerkMiddleware(async (auth, req) => {

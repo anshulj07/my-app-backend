@@ -2,7 +2,9 @@
 // For approval-required events — adds user to pendingRequests array
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
+import { sendPushNotification } from "../../../../lib/push";
 
 function requireApiKey(req: Request) {
   const key = process.env.EVENT_API_KEY;
@@ -32,6 +34,7 @@ export async function POST(req: Request) {
     let parentCol = "events";
 
     if (!ev) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    if (notApproved(ev)) return NextResponse.json({ error: "This event is not approved yet." }, { status: 403 });
     if ((ev as any).joinPolicy !== "approval")
       return NextResponse.json({ error: "Use /join for open events" }, { status: 400 });
 
@@ -70,6 +73,17 @@ export async function POST(req: Request) {
         $set: { updatedAt: new Date() },
       }
     );
+
+    // tell the host someone is waiting for approval
+    const hostId = (ev as any).creatorClerkId || (ev as any).clerkUserId;
+    if (hostId) {
+      await sendPushNotification(
+        hostId,
+        "New join request",
+        `${String(name).trim()} wants to join ${(ev as any).title || "your event"}.`,
+        { type: "join_request", eventId },
+      );
+    }
 
     return NextResponse.json({ ok: true, status: "pending" });
   } catch (e: any) {

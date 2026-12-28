@@ -73,27 +73,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "No valid attendees to broadcast to", count: 0 }, { status: 200 });
     }
 
-    // 2. Prepare message documents
-    const timestamp = new Date().toISOString();
-    const messageDocs = validAttendees.map((att: any) => {
-      const toId = att.clerkId || att.clerkUserId || att.userId;
-      return {
-        fromClerkUserId: hostId.trim(),
-        toClerkUserId:   toId.trim(),
-        text:            text.trim(),
-        createdAt:       timestamp,
-        status:          "sent",
-      };
+    // 2. Post once in the event's group chat
+    await db.collection(MESSAGES_COLL).insertOne({
+      groupId:         eventId,
+      fromClerkUserId: hostId,
+      text:            text.trim(),
+      createdAt:       new Date().toISOString(),
+      status:          "sent",
+      readBy:          [hostId],
     });
 
-    // 3. Bulk insert messages
-    if (messageDocs.length > 0) {
-      await db.collection(MESSAGES_COLL).insertMany(messageDocs);
-    }
-
     return NextResponse.json({ 
-      message: "Broadcast sent successfully", 
-      count: messageDocs.length 
+      message: "Message posted in the event group", 
+      count: validAttendees.length 
     }, { status: 200 });
   } catch (e: any) {
     console.error("[POST /api/events/broadcast]", e);

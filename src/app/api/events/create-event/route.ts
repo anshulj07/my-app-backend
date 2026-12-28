@@ -215,7 +215,7 @@
 // app/api/events/create-event/route.ts
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
-import { EventCreateSchema, buildStartsAt, buildEndsAt } from "../../../../../lib/eventSchema/eventDefault";
+import { EventCreateSchema, buildStartsAt, buildEndsAt, tooFarAhead, TOO_FAR } from "../../../../../lib/eventSchema/eventDefault";
 import { INITIAL_USER_STATS } from "../../../../../lib/userSchema/userStatsSchema";
 
 export const runtime = "nodejs";
@@ -249,6 +249,13 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
+    const hostId = String(body.creatorClerkId || body.clerkUserId || "");
+    const host = await (await clientPromise).db(process.env.MONGODB_DB || "assis_auth").collection("users")
+      .findOne({ clerkUserId: hostId }, { projection: { "moderation.banned": 1 } });
+    if (host?.moderation?.banned) {
+      return NextResponse.json({ error: "Your account is suspended. See Help and support, Account notices." }, { status: 403 });
+    }
+
     // ── Validate ──────────────────────────────────────────────────────────────
     const parsed = EventCreateSchema.safeParse(body);
     if (!parsed.success) {
@@ -262,6 +269,10 @@ export async function POST(req: Request) {
     const creatorClerkId = (data.creatorClerkId || data.clerkUserId || "").trim();
     if (!creatorClerkId) {
       return NextResponse.json({ error: "creatorClerkId is required" }, { status: 400 });
+    }
+
+    if (tooFarAhead(data.date, data.endDate, data.startsAt)) {
+      return NextResponse.json({ error: TOO_FAR }, { status: 400 });
     }
 
     // ── Build document ────────────────────────────────────────────────────────
@@ -306,7 +317,7 @@ export async function POST(req: Request) {
       tags:           data.tags ?? [],
       visibility:     data.visibility ?? "public",
       meetupPoint:    (data.meetupPoint ?? "").trim(),
-      status:         "active", // TEMP: review skipped for testing; restore "waiting" before release
+      status:         "waiting", // published after admin approval
       location: {
         ...data.location,
         // GeoJSON for $near queries — requires 2dsphere index
@@ -370,6 +381,7 @@ export async function POST(req: Request) {
 
     const result = await db.collection("events").insertOne(doc);
     const eventId = result.insertedId.toString();
+
 
     // ── Update user_stats: increment eventsHosted ─────────────────────────────
     const { eventsHosted, ...initialStats } = INITIAL_USER_STATS;

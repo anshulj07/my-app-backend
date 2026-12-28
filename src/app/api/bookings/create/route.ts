@@ -4,6 +4,7 @@
 
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
 import Razorpay from "razorpay";
 import { sendPushNotification } from "../../../../lib/push";
@@ -94,6 +95,7 @@ export async function POST(req: Request) {
       eventDoc = await db.collection("events").findOne({ _id });
 
       if (!eventDoc) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+      if (notApproved(eventDoc)) return NextResponse.json({ error: "This event is not approved yet." }, { status: 403 });
 
       // Use event's priceCents as pricePerDay if not explicitly passed
       if (!pricePerDay && eventDoc.priceCents) {

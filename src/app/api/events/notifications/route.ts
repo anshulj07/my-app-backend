@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     const [evDocs, botNotifs] = await Promise.all([
       db.collection("events").find(
         { creatorClerkId: clerkUserId, status: { $nin: ["deleted"] } },
-        { projection: { title: 1, emoji: 1, attendees: 1, pendingRequests: 1, joinPolicy: 1 } }
+        { projection: { title: 1, emoji: 1, attendees: 1, pendingRequests: 1, joinPolicy: 1, status: 1, moderation: 1, createdAt: 1, updatedAt: 1 } }
       ).toArray(),
       db.collection("notifications").find(
         { recipientClerkId: clerkUserId }
@@ -49,6 +49,8 @@ export async function GET(req: Request) {
       timestamp: string;
       paid?: boolean; // ✅ Added to track payment status
       flags?: any[];
+      isApproved?: boolean;
+      outcome?: "approved" | "rejected" | "changes_requested" | "review" | "report" | "notice";
       moderatorNote?: string;
     };
 
@@ -117,6 +119,75 @@ export async function GET(req: Request) {
           paid: !!p.paid,
         });
       }
+    }
+
+    // Review updates, read from the decision the admin dashboard writes on the event
+    const REVIEW = {
+      approved: { emoji: "✅", message: "Your event is approved." },
+      rejected: { emoji: "⚠️", message: "Your event was rejected." },
+      changes_requested: { emoji: "✏️", message: "Edit your event so we can approve it." },
+      review: { emoji: "⏳", message: "We are reviewing your event." },
+    };
+    for (const ev of events as any[]) {
+      const m = ev.moderation;
+      const waiting = ev.status === "waiting";
+      // edited after the last decision, so it is back in review
+      const edited = waiting && m?.at && ev.updatedAt && new Date(ev.updatedAt) > new Date(m.at);
+      const outcome = edited || (!m && waiting) ? "review" : (m?.status as keyof typeof REVIEW);
+      if (!REVIEW[outcome]) continue;
+      const at = new Date((outcome === "review" ? ev.updatedAt || ev.createdAt : m.at) || ev.createdAt || 0);
+      const changes = outcome === "changes_requested" ? (m.changes || []).map((c: any) => `• ${c.fix}`).join("\n") : "";
+      items.push({
+        id: `mod-${ev._id}-${outcome}-${at.getTime()}`,
+        type: "bot_alert",
+        eventId: ev._id.toString(),
+        eventTitle: String(ev.title || "Your Listing"),
+        eventEmoji: REVIEW[outcome].emoji,
+        userName: "Moderator",
+        userClerkId: "bot",
+        userImageUrl: "",
+        message: changes || REVIEW[outcome].message,
+        timestamp: at.toISOString(),
+        isApproved: outcome === "approved",
+        outcome,
+      });
+    }
+
+    // Progress on the user's own complaints
+    const reportDocs = await db.collection("reports").find({ userId: clerkUserId, status: { $ne: "submitted" } }).limit(50).toArray();
+    const STATUS: Record<string, string> = { under_review: "is under review", action_taken: "has had action taken", resolved: "is resolved" };
+    for (const r of reportDocs) {
+      items.push({
+        id: `report-${r.ticketId}-${r.status}`,
+        type: "bot_alert",
+        eventId: r.eventId || "",
+        eventTitle: String(r.ticketId),
+        eventEmoji: "🚩",
+        userName: "Support",
+        userClerkId: "bot",
+        userImageUrl: "",
+        message: r.reply || `Your complaint ${STATUS[r.status] || "was updated"}.`,
+        timestamp: new Date(r.updatedAt).toISOString(),
+        outcome: "report",
+      });
+    }
+
+    // Account notices: warnings, suspensions and appeal results
+    const noticeDocs = await db.collection("account_notices").find({ userId: clerkUserId }).limit(50).toArray();
+    for (const n of noticeDocs) {
+      items.push({
+        id: `notice-${n._id}`,
+        type: "bot_alert",
+        eventId: "",
+        eventTitle: String(n.eventTitle || "your account"),
+        eventEmoji: "🛡️",
+        userName: "Support",
+        userClerkId: "bot",
+        userImageUrl: "",
+        message: String(n.message),
+        timestamp: new Date(n.createdAt).toISOString(),
+        outcome: "notice",
+      });
     }
 
     // Bot notifications
