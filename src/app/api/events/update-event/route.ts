@@ -293,6 +293,7 @@ import clientPromise from "../../../../../lib/mongodb";
 import { tooFarAhead, TOO_FAR } from "../../../../../lib/eventSchema/eventDefault";
 import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
+import { withoutOtps } from "../../../../../lib/otp";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -652,7 +653,7 @@ export async function PATCH(req: Request) {
     const updated = await col.findOne(findQuery);
 
     return NextResponse.json(
-      { ok: true, event: updated ? { ...updated, _id: (updated as any)._id.toString() } : null },
+      { ok: true, event: updated ? { ...withoutOtps(updated), _id: (updated as any)._id.toString() } : null },
       { status: 200 }
     );
   } catch (e: any) {

@@ -26,5 +26,8 @@ export async function GET(req: Request) {
     { projection: { clerkUserId: 1, profile: 1 } }
   );
 
+  // This route can be called for any user, so never return their GPS location.
+  if (user?.profile) delete user.profile.location;
+
   return NextResponse.json({ ok: true, user }, { status: 200 });
 }

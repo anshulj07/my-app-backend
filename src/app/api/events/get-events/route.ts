@@ -1,6 +1,7 @@
 // app/api/events/get-events/route.ts
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { withoutOtps } from "../../../../../lib/otp";
 import { userCache, type CachedUser } from "../../../../../lib/cache";
 import crypto from "crypto";
 
@@ -243,7 +244,7 @@ export async function GET(req: Request) {
     const events = filteredDocs.map((e: any) => {
       const creator = userMap.get(String(e.creatorClerkId || ""));
       return {
-        ...e,
+        ...withoutOtps(e),
         _id: e._id.toString(),
         creatorName:
           e.creatorName && e.creatorName !== "Local Host"

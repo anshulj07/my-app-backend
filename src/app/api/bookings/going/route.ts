@@ -148,6 +148,7 @@
 // app/api/bookings/going/route.ts
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { visibleOtp } from "../../../../../lib/otp";
 import { ObjectId } from "mongodb";
 
 function requireApiKey(req: Request) {
@@ -222,7 +223,8 @@ export async function GET(req: Request) {
       return {
         ...e,
         _id: e._id.toString(),
-        myCheckInOtp: myEntry?.checkInOtp || myBooking?.checkInOtp || null,
+        myCheckInOtp: visibleOtp(myEntry?.checkInOtp || myBooking?.checkInOtp, e,
+          allBookings.find(b => String(b.eventId) === e._id.toString() && b.status === "confirmed")) || null,
         myCheckedIn: !!myEntry?.checkedIn,
         myJoinStatus: status,
         isPaid: !!myBooking?.razorpayPaymentId || !!myEntry?.razorpayPaymentId,

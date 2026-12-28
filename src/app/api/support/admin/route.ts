@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const eventId = req.nextUrl.searchParams.get("eventId") || null;
     const messages = await coll.find({ userId, eventId }).sort({ createdAt: -1 }).limit(200).toArray();
     return NextResponse.json({
-      messages: messages.reverse().map((m) => ({ id: m._id.toString(), from: m.from, eventId: m.eventId, context: m.context, text: m.text, createdAt: m.createdAt })),
+      messages: messages.reverse().map((m) => ({ id: m._id.toString(), from: m.from, eventId: m.eventId, context: m.context, text: m.text, createdAt: m.createdAt, attachment: m.attachment })),
     });
   }
 
@@ -56,6 +56,6 @@ export async function POST(req: NextRequest) {
   const eventId = cleanText(body?.eventId);
   if (!userId || !text) return NextResponse.json({ error: "userId and text are required" }, { status: 400 });
   const coll = await supportMessages();
-  await coll.insertOne({ userId, from: "support", text, ...(eventId && { eventId }), createdAt: new Date().toISOString() });
+  await coll.insertOne({ userId, from: "support", unread: true, text, ...(eventId && { eventId }), createdAt: new Date().toISOString() });
   return NextResponse.json({ ok: true }, { status: 201 });
 }

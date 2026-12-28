@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 
 type Thread = { userId: string; eventId: string; title: string; name: string; text: string; waiting: boolean };
-type Message = { id: string; from: "user" | "support"; text: string; eventId?: string; context?: string };
+type Message = { id: string; from: "user" | "support"; text: string; eventId?: string; context?: string; attachment?: { url: string; name: string } };
 
 export default function SupportInboxPage() {
   const [key, setKey] = useState("");
@@ -89,6 +89,7 @@ export default function SupportInboxPage() {
                 <p style={{ maxWidth: "75%", padding: "8px 12px", borderRadius: 14, whiteSpace: "pre-wrap", background: m.from === "support" ? "#ede9fe" : "#f1f5f9" }}>
                   {m.context && <small style={{ display: "block", marginBottom: 4, color: "#64748b" }}>{m.context}</small>}
                   {m.text}
+                  {m.attachment && <a href={m.attachment.url} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 4, color: "#7c3aed" }}>Open {m.attachment.name}</a>}
                   {m.eventId && <small style={{ display: "block", marginTop: 4, color: "#64748b" }}>Event ID: {m.eventId}</small>}
                 </p>
               </div>

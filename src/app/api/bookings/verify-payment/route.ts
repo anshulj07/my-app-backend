@@ -4,6 +4,7 @@
 
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { visibleOtp } from "../../../../../lib/otp";
 import { ObjectId } from "mongodb";
 import crypto from "crypto";
 import { sendPushNotification } from "../../../../lib/push";
@@ -96,7 +97,7 @@ export async function POST(req: Request) {
       razorpayPaymentId: razorpay_payment_id,
       razorpaySignature: razorpay_signature,
       amount: booking.totalPrice,
-      currency: "INR",
+      currency: booking.currency || "INR",
       type: "booking",
       status: "verified",
       verifiedAt: new Date(),
@@ -236,7 +237,9 @@ export async function POST(req: Request) {
       ok: true,
       bookingId,
       status: "confirmed",
-      checkInOtp: otp,
+      checkInOtp: visibleOtp(otp, ObjectId.isValid(booking.eventId)
+        ? await db.collection("events").findOne({ _id: new ObjectId(String(booking.eventId)) })
+        : null, booking),
     });
 
   } catch (e: any) {
