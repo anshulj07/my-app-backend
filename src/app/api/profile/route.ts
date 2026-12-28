@@ -154,6 +154,21 @@ export async function PATCH(req: Request) {
     if ("isPrivate" in body) patch["profile.isPrivate"] = !!body.isPrivate;
     if ("expoPushToken" in body) patch["profile.expoPushToken"] = String(body.expoPushToken ?? "").trim();
 
+    // Last known GPS location. Written as one object because profile.location defaults to null.
+    if ("location" in body) {
+      const { lat, lng, city, country } = body.location ?? {};
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        return NextResponse.json({ error: "Invalid location" }, { status: 400 });
+      }
+      patch["profile.location"] = {
+        lat,
+        lng,
+        city: String(city ?? "").trim() || null,
+        country: String(country ?? "").trim() || null,
+        updatedAt: new Date(),
+      };
+    }
+
     if ("about" in body) {
       const about = String(body.about ?? "").trim();
       patch["profile.about"] = about.slice(0, 500);

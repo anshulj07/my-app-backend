@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { withoutOtps } from "../../../../../lib/otp";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
 
@@ -145,7 +146,7 @@ export async function GET(req: Request, context: Ctx) {
         : (creatorInfo?.name || "Local Host"),
       creatorAvatar: creatorInfo?.avatar || doc.creatorAvatar || "",
       isVerified: !!creatorInfo?.isVerified,
-      attendees: enrichedAttendees,
+      attendees: withoutOtps({ attendees: enrichedAttendees }).attendees,
       pendingRequests: enrichedPending
     }
   });
@@ -181,7 +182,7 @@ export async function PATCH(req: Request, context: Ctx) {
 
   if (!res?.value) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  return NextResponse.json({ ok: true, event: { ...res.value, _id: res.value._id.toString() } });
+  return NextResponse.json({ ok: true, event: { ...withoutOtps(res.value), _id: res.value._id.toString() } });
 }
 
 export async function DELETE(req: Request, context: Ctx) {

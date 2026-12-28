@@ -1,6 +1,7 @@
 // app/api/events/is-joined/route.ts
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { visibleOtp } from "../../../../../lib/otp";
 import { ObjectId } from "mongodb";
 
 function requireApiKey(req: Request) {
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
 
     let ev = await db.collection("events").findOne(
       { _id: new ObjectId(eventId) },
-      { projection: { "attendees": 1, "pendingRequests": 1 } }
+      { projection: { attendees: 1, pendingRequests: 1, date: 1, time: 1, timezone: 1, startsAt: 1, isRecurring: 1, kind: 1 } }
     );
 
 
@@ -52,7 +53,8 @@ export async function GET(req: Request) {
         ok: true,
         joined: true,
         pending: false,
-        checkInOtp: attendee.checkInOtp || "",
+        checkInOtp: visibleOtp(attendee.checkInOtp, ev, await db.collection("bookings").findOne(
+          { bookerId: clerkUserId, eventId, status: "confirmed" }, { sort: { createdAt: -1 } })),
         checkedIn: attendee.checkedIn ?? false,
       }, { status: 200 });
     }
@@ -69,7 +71,7 @@ export async function GET(req: Request) {
         ok: true,
         joined: true,
         pending: false,
-        checkInOtp: confirmedBooking.checkInOtp || "",
+        checkInOtp: visibleOtp(confirmedBooking.checkInOtp, ev, confirmedBooking),
         checkedIn: false,
       }, { status: 200 });
     }

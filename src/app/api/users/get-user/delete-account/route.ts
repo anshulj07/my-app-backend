@@ -56,6 +56,7 @@ export async function DELETE(req: NextRequest) {
           "profile.photos":    [],
           "profile.about":     "",
           "profile.username":  null,
+          "profile.location":  null,
         },
       }
     );

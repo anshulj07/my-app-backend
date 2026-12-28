@@ -102,7 +102,9 @@
 // POST /api/bookings/my-bookings (rebook - create new booking from old one)
 
 import { NextResponse } from "next/server";
+import { gatewayAmount } from "../../../../../lib/currency";
 import clientPromise from "../../../../../lib/mongodb";
+import { visibleOtp, withoutOtps } from "../../../../../lib/otp";
 import { ObjectId } from "mongodb";
 
 export const dynamic = "force-dynamic";
@@ -148,7 +150,7 @@ export async function GET(req: Request) {
       .slice(0, 500);
 
     const createdEvents = allCreatedRaw.map((e: any) => ({
-      ...e,
+      ...withoutOtps(e),
       _id: e._id.toString(),
     }));
 
@@ -215,6 +217,12 @@ export async function GET(req: Request) {
       return `${fn} ${ln}`.trim() || "User";
     }
 
+    // the events behind these bookings, to know when each code unlocks
+    const bookedEvents = await db.collection("events")
+      .find({ _id: { $in: bookings.filter((b: any) => ObjectId.isValid(b.eventId)).map((b: any) => new ObjectId(String(b.eventId))) } })
+      .toArray();
+    const eventMap = new Map(bookedEvents.map((e: any) => [e._id.toString(), e]));
+
     const enriched = bookings.map((b: any) => {
       const bookerUser = userMap.get(b.bookerId);
       const hostUser = userMap.get(b.hostId);
@@ -222,6 +230,8 @@ export async function GET(req: Request) {
       return {
         ...b,
         _id: b._id.toString(),
+        // a host must get the code from the guest, never from here
+        checkInOtp: b.bookerId === clerkUserId ? visibleOtp(b.checkInOtp, eventMap.get(String(b.eventId)), b) || null : null,
         bookerProfile: {
           name: getName(bookerUser),
           avatar: getAvatar(bookerUser),
@@ -344,6 +354,10 @@ export async function POST(req: Request) {
     const isPaid = totalPrice > 0;
 
     // Create new booking
+    const originalEvent = ObjectId.isValid(original.eventId)
+      ? await db.collection("events").findOne({ _id: new ObjectId(String(original.eventId)) })
+      : null;
+
     const newBookingDoc = {
       ...original,
       _id: undefined, // remove old _id
@@ -377,7 +391,7 @@ export async function POST(req: Request) {
         ok: true,
         bookingId: newBookingId,
         status: "confirmed",
-        checkInOtp: otp,
+        checkInOtp: visibleOtp(otp, originalEvent, newBookingDoc),
         days,
         totalPrice: 0,
         requiresPayment: false,
@@ -399,7 +413,7 @@ export async function POST(req: Request) {
         ok: true,
         bookingId: newBookingId,
         status: "confirmed",
-        checkInOtp: otp,
+        checkInOtp: visibleOtp(otp, originalEvent, newBookingDoc),
         days,
         totalPrice,
         requiresPayment: false,
@@ -410,8 +424,8 @@ export async function POST(req: Request) {
     const Razorpay = (await import("razorpay")).default;
     const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
     const order = await razorpay.orders.create({
-      amount: totalPrice,
-      currency: "INR",
+      amount: gatewayAmount(totalPrice, original.currency || "INR"),
+      currency: original.currency || "INR",
       receipt: `rbk_${newBookingId.slice(-8)}_${Date.now().toString().slice(-6)}`,
       notes: {
         bookingId: newBookingId,

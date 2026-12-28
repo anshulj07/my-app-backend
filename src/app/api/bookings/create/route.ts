@@ -3,7 +3,9 @@
 // Koi bhi user kisi service/event ko book kar sakta hai with date range
 
 import { NextResponse } from "next/server";
+import { currencyOf, gatewayAmount } from "../../../../../lib/currency";
 import clientPromise from "../../../../../lib/mongodb";
+import { visibleOtp } from "../../../../../lib/otp";
 import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
 import Razorpay from "razorpay";
@@ -227,6 +229,9 @@ export async function POST(req: Request) {
       : (bookerName || "Guest").trim();
     const realBookerImageUrl = bProf?.avatar?.url || bookerImageUrl || "";
 
+    // charged in the currency of the event's country, the same one the app shows
+    const currency = currencyOf(eventDoc?.location?.countryCode);
+
     const bookingDoc = {
       bookerId,
       hostId,
@@ -240,7 +245,7 @@ export async function POST(req: Request) {
       days,
       pricePerDay: effectivePricePerDay,
       totalPrice,
-      currency: "INR",
+      currency,
       status: initialStatus,      // ✅ Corrected status assignment
       notes: notes || "",
       booker: {
@@ -323,7 +328,7 @@ export async function POST(req: Request) {
         ok: true,
         bookingId,
         status: "confirmed",
-        checkInOtp: otp,
+        checkInOtp: visibleOtp(otp, eventDoc, bookingDoc),
         days,
         totalPrice: 0,
         requiresPayment: false,
@@ -343,8 +348,8 @@ export async function POST(req: Request) {
 
     const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
     const order = await razorpay.orders.create({
-      amount: totalPrice,
-      currency: "INR",
+      amount: gatewayAmount(totalPrice, currency),
+      currency,
       receipt: `bk_${bookingId.slice(-8)}_${Date.now().toString().slice(-6)}`,
       notes: { bookingId, bookerId, hostId, type },
     });

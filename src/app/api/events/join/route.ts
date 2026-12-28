@@ -4,6 +4,7 @@
 // Body: { eventId, clerkUserId, name, email?, phone?, message?, imageUrl?, razorpayPaymentId?, razorpayOrderId? }
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb";
+import { visibleOtp } from "../../../../../lib/otp";
 import { notApproved } from "../../../../../lib/eventReview";
 import { ObjectId } from "mongodb";
 
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         status: "already_joined",
-        checkInOtp: existingAttendee.checkInOtp,
+        checkInOtp: visibleOtp(existingAttendee.checkInOtp, ev),
       });
     }
 
@@ -164,7 +165,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok:         true,
       status:     "joined",
-      checkInOtp: otp,
+      checkInOtp: visibleOtp(otp, ev),
     });
   } catch (e: any) {
     console.error("[POST /api/events/join]", e);

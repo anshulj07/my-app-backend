@@ -1,4 +1,5 @@
 import clientPromise from "../../../../lib/mongodb";
+import { money } from "../../../../lib/currency";
 import { ObjectId } from "mongodb";
 
 // Public page behind the link people get when an event is shared.
@@ -66,7 +67,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ eventId: strin
   const title = `${event.emoji || "🎉"} ${event.title || "Event"}`;
   const when = formatWhen(event.date, event.time);
   const where = event.location?.formattedAddress || event.location?.address || event.location?.city || "";
-  const price = event.kind === "paid" ? `₹${Math.round((event.priceCents || 0) / 100)}` : "Free";
+  const price = event.kind === "paid" ? money(event.priceCents, event.location?.countryCode) : "Free";
   const banner = /^https:\/\//.test(event.bannerUri || "") ? event.bannerUri : "";
 
   const body = [
